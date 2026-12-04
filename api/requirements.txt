@@ -1,6 +1,10 @@
 # Production dependencies for the api/ entrypoint. backend/requirements.txt
 # includes this file, so this is the single source of truth.
 fastapi>=0.115.0,<1.0.0
+# FastAPI 0.162 passes version/logger_provider to opentelemetry._logs.get_logger()
+# positionally; opentelemetry-api 1.46 made them keyword-only, which raises
+# TypeError on every request. Keep it below 1.46 until FastAPI ships the fix.
+opentelemetry-api>=1.44.0,<1.46.0
 uvicorn[standard]>=0.30.0,<1.0.0
 sqlmodel>=0.0.21,<1.0.0
 python-multipart>=0.0.9,<1.0.0
