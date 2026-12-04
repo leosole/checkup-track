@@ -214,6 +214,8 @@ with a personal API token: exams, biomarkers, medications, symptoms, the parsed
 Markdown, PDF downloads and rendered trend charts.
 
 ```bash
+bash scripts/install-mcp.sh    # builds it, registers it with your MCP clients, checks the token
+# or by hand:
 npm --prefix mcp install
 npm --prefix mcp run build     # also bundles the MCP Apps chart view
 ```

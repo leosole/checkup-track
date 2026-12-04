@@ -16,7 +16,24 @@ tools to use.
 - A personal API token: sign in to the app, open the profile menu → **API
 tokens**, create one (optionally with an expiry) and copy it — it is shown once.
 
-## Build and register
+## Install
+
+One command builds the server and registers it with the MCP clients on this
+machine (Claude Desktop and Cursor, plus Claude Code when its CLI is installed):
+
+```bash
+bash scripts/install-mcp.sh                  # prompts for the token, uses http://127.0.0.1:8000
+bash scripts/install-mcp.sh --url https://checkup-track-bzzs.onrender.com
+bash scripts/install-mcp.sh --client desktop,cursor   # limit which clients
+```
+
+It merges `checkuptrack` into each existing config (leaving other servers and
+settings untouched, with a `.bak` copy), verifies the token against
+`/api/auth/me`, and reminds you to restart the client. Rerun it to rotate the
+token or point at another API. `CHECKUPTRACK_TOKEN` in the environment replaces
+the prompt, so the script also works non-interactively.
+
+## Register by hand
 
 ```bash
 npm --prefix mcp install
@@ -43,7 +60,10 @@ Claude Desktop (`claude_desktop_config.json`):
 Claude Code:
 
 ```bash
-claude mcp add checkuptrack -- node /absolute/path/to/checkup-track/mcp/dist/index.js
+claude mcp add checkuptrack \
+  --env CHECKUPTRACK_API_URL=http://127.0.0.1:8000 \
+  --env CHECKUPTRACK_TOKEN=cut_your_token_here \
+  -- node /absolute/path/to/checkup-track/mcp/dist/index.js
 ```
 
 Logs go to stderr (stdout carries JSON-RPC). Tokens and health data are never

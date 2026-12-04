@@ -41,6 +41,7 @@ frontend/src/components/  dashboard/, calendar-grid, analytics-chart,
                           ui/ primitives
 mcp/                    standalone TypeScript MCP server (stdio) over the HTTP API
 mcp/src/apps/chart/     MCP Apps interactive chart view (bundled into dist/ui)
+scripts/install-mcp.sh  builds the MCP server and registers it with local MCP clients
 scripts/preview.sh      starts uvicorn (8000) + vite (5173 by default) locally
 scripts/migrate_database.py  copies every table between two databases (Neon -> Aiven)
 ```
