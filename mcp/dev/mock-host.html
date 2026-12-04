@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CheckUpTrack chart · mock MCP Apps host</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        background: #f3f4f6;
+        color: #111827;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 10px 18px;
+        background: #fff;
+        border-bottom: 1px solid #e5e7eb;
+        font-size: 13px;
+        color: #4b5563;
+      }
+      header strong {
+        color: #111827;
+      }
+      main {
+        padding: 18px;
+      }
+      .frame {
+        max-width: 1120px;
+        margin: 0 auto;
+        background: #fff;
+        border-radius: 14px;
+        box-shadow: 0 12px 32px rgb(17 24 39 / 0.08);
+        overflow: hidden;
+      }
+      iframe {
+        display: block;
+        width: 100%;
+        height: 620px;
+        border: 0;
+      }
+      button {
+        font: inherit;
+        font-size: 12px;
+        padding: 4px 10px;
+        border-radius: 8px;
+        border: 1px solid #d1d5db;
+        background: #fff;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>Mock MCP Apps host</strong>
+      <span id="status">loading view…</span>
+      <button type="button" id="theme">Toggle theme</button>
+    </header>
+    <main>
+      <div class="frame">
+        <iframe id="view" src="../dist/ui/chart.html" title="Chart view"></iframe>
+      </div>
+    </main>
+    <script>
+      const iframe = document.getElementById("view");
+      const status = document.getElementById("status");
+      let theme = "light";
+      let envelope = "raw";
+
+      function sample() {
+        const glucose = [
+          ["2023-02-11", 5.2, false],
+          ["2023-06-03", 5.8, true],
+          ["2023-10-21", 5.4, false],
+          ["2024-02-09", 6.1, true],
+          ["2024-07-18", 5.6, false],
+          ["2024-11-02", 5.9, true],
+          ["2025-03-14", 5.3, false],
+          ["2025-08-27", 5.1, false],
+        ].map(([date, value, is_abnormal]) => ({
+          date,
+          value,
+          is_abnormal,
+          exam_title: "Annual blood panel",
+          reference_range: "3.9-5.5",
+        }));
+        const hba1c = [
+          ["2023-02-11", 5.4, false],
+          ["2024-02-09", 5.7, false],
+          ["2025-03-14", 6.0, true],
+        ].map(([date, value, is_abnormal]) => ({
+          date,
+          value,
+          is_abnormal,
+          exam_title: "Diabetes review",
+          reference_range: "< 5.7",
+        }));
+
+        return {
+          title: "Glucose & HbA1c",
+          width: 1100,
+          height: 420,
+          normalized: true,
+          series: [
+            { spec: "Glucose", unit: "mmol/L", color: "#7c3aed", points: glucose },
+            { spec: "HbA1c", unit: "%", color: "#0284c7", points: hba1c },
+          ],
+        };
+      }
+
+      function send(body) {
+        const payload = envelope === "wrapped" ? { message: body } : body;
+        iframe.contentWindow.postMessage(payload, "*");
+      }
+
+      function reply(id, result) {
+        send({ jsonrpc: "2.0", id, result });
+      }
+
+      function notify(method, params) {
+        send({ jsonrpc: "2.0", method, params });
+      }
+
+      window.addEventListener("message", (event) => {
+        const raw = event.data;
+        if (!raw || typeof raw !== "object") return;
+        const message = raw.jsonrpc === "2.0" ? raw : raw.message;
+        if (!message || message.jsonrpc !== "2.0") return;
+        envelope = raw.jsonrpc === "2.0" ? "raw" : "wrapped";
+
+        if (message.method === "ui/initialize") {
+          reply(message.id, {
+            protocolVersion: message.params?.protocolVersion ?? "2026-01-26",
+            hostCapabilities: {},
+            hostInfo: { name: "checkuptrack-mock-host", version: "0.0.0" },
+            hostContext: {
+              theme,
+              displayMode: "inline",
+              platform: "web",
+              containerDimensions: { height: 620 },
+            },
+          });
+          status.textContent = "view initialized";
+          return;
+        }
+
+        if (message.method === "ui/notifications/initialized") {
+          notify("ui/notifications/tool-input", {
+            arguments: { specs: ["Glucose", "HbA1c"] },
+          });
+          notify("ui/notifications/tool-result", {
+            content: [{ type: "text", text: "sample chart" }],
+            structuredContent: sample(),
+          });
+          status.textContent = "tool result delivered";
+          return;
+        }
+
+        if (message.method === "tools/call") {
+          reply(message.id, {
+            content: [{ type: "text", text: "sample chart" }],
+            structuredContent: sample(),
+          });
+          status.textContent = "tools/call answered";
+          return;
+        }
+
+        if (message.id !== undefined) {
+          reply(message.id, {});
+        }
+      });
+
+      document.getElementById("theme").addEventListener("click", () => {
+        theme = theme === "light" ? "dark" : "light";
+        document.documentElement.style.background = theme === "dark" ? "#0b0f19" : "#f3f4f6";
+        notify("ui/notifications/host-context-changed", { theme });
+      });
+
+      iframe.addEventListener("load", () => {
+        status.textContent = "frame loaded, waiting for handshake…";
+      });
+    </script>
+  </body>
+</html>

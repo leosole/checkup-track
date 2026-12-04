@@ -37,12 +37,15 @@ import object_storage
 
 from auth import (
     AuthConfigError,
+    api_token_prefix,
     as_utc,
     create_access_token,
     create_guest_token,
+    generate_api_token,
     get_current_user,
     get_google_client_id,
     get_guest_share,
+    hash_api_token,
     require_capability,
     upsert_user,
     verify_google_id_token,
@@ -51,6 +54,10 @@ from credentials import encrypt_api_key
 from database import MARKDOWN_DIR, get_session, init_db
 from job_worker import notify_worker, start_worker, stop_worker
 from models import (
+    ApiToken,
+    ApiTokenCreate,
+    ApiTokenCreated,
+    ApiTokenStatus,
     AuthResponse,
     BiomarkerResponse,
     CalendarExam,
@@ -365,6 +372,93 @@ def delete_provider_credential(
 
 
 # ---------------------------------------------------------------------------
+# Personal API tokens (used by the MCP server and other API clients)
+# ---------------------------------------------------------------------------
+
+
+def _api_token_status(token: ApiToken) -> ApiTokenStatus:
+    now = datetime.now(timezone.utc)
+    if token.revoked_at is not None:
+        token_status = "revoked"
+    elif token.expires_at is not None and as_utc(token.expires_at) <= now:
+        token_status = "expired"
+    else:
+        token_status = "active"
+    return ApiTokenStatus(
+        id=token.id,
+        name=token.name,
+        prefix=token.prefix,
+        created_at=as_utc(token.created_at),
+        expires_at=as_utc(token.expires_at) if token.expires_at else None,
+        last_used_at=as_utc(token.last_used_at) if token.last_used_at else None,
+        revoked_at=as_utc(token.revoked_at) if token.revoked_at else None,
+        status=token_status,  # type: ignore[arg-type]
+    )
+
+
+@app.get("/api/tokens", response_model=List[ApiTokenStatus], tags=["tokens"])
+def list_api_tokens(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> List[ApiTokenStatus]:
+    """Every token the user has created, newest first. Never the token itself."""
+    tokens = session.exec(
+        select(ApiToken).where(ApiToken.user_id == user.id)
+    ).all()
+    tokens.sort(key=lambda item: as_utc(item.created_at), reverse=True)
+    return [_api_token_status(token) for token in tokens]
+
+
+@app.post(
+    "/api/tokens",
+    response_model=ApiTokenCreated,
+    status_code=201,
+    tags=["tokens"],
+)
+def create_api_token(
+    payload: ApiTokenCreate,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> ApiTokenCreated:
+    """Issue a personal API token; the plaintext is returned only here."""
+    value = generate_api_token()
+    now = datetime.now(timezone.utc)
+    token = ApiToken(
+        user_id=user.id,
+        name=payload.name,
+        token_hash=hash_api_token(value),
+        prefix=api_token_prefix(value),
+        created_at=now,
+        expires_at=(
+            now + timedelta(days=payload.expires_in_days)
+            if payload.expires_in_days
+            else None
+        ),
+    )
+    session.add(token)
+    session.commit()
+    session.refresh(token)
+    return ApiTokenCreated(**_api_token_status(token).model_dump(), token=value)
+
+
+@app.delete("/api/tokens/{token_id}", status_code=204, tags=["tokens"])
+def revoke_api_token(
+    token_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Revoke a token; requests using it start failing immediately."""
+    token = session.get(ApiToken, token_id)
+    if token is None or token.user_id != user.id:
+        raise HTTPException(status_code=404, detail="API token not found.")
+    if token.revoked_at is None:
+        token.revoked_at = datetime.now(timezone.utc)
+        session.add(token)
+        session.commit()
+    return Response(status_code=204)
+
+
+# ---------------------------------------------------------------------------
 # Exams
 # ---------------------------------------------------------------------------
 
@@ -653,6 +747,41 @@ def download_exam_pdf(
     if exam is None or exam.user_id != user.id:
         raise HTTPException(status_code=404, detail="Exam not found.")
     return _pdf_response(exam, _read_exam_pdf(exam))
+
+
+@app.get("/api/exams/{exam_id}/markdown", tags=["exams"])
+def download_exam_markdown(
+    exam_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Return the extracted Markdown that this exam was parsed from.
+
+    Parsed text is written to local storage only, so hosted instances with an
+    ephemeral disk may no longer have it; the PDF is the durable copy.
+    """
+    exam = session.get(Exam, exam_id)
+    if exam is None or exam.user_id != user.id:
+        raise HTTPException(status_code=404, detail="Exam not found.")
+    if not exam.markdown_path:
+        raise HTTPException(status_code=404, detail="This exam has no parsed text.")
+
+    markdown_path = MARKDOWN_DIR / Path(exam.markdown_path).name
+    try:
+        text = markdown_path.read_text(encoding="utf-8")
+    except FileNotFoundError as exc:
+        raise HTTPException(
+            status_code=410,
+            detail="The parsed text is no longer stored. Open the exam PDF instead.",
+        ) from exc
+    except OSError as exc:  # pragma: no cover - unreadable file or permission
+        logger.exception("Could not read Markdown for exam %s", exam_id)
+        raise HTTPException(
+            status_code=502,
+            detail="Could not read the parsed text.",
+        ) from exc
+
+    return Response(content=text, media_type="text/markdown; charset=utf-8")
 
 
 @app.get("/api/exams/search", response_model=List[ExamResponse], tags=["exams"])

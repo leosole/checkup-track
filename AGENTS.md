@@ -39,6 +39,8 @@ frontend/src/components/  dashboard/, calendar-grid, analytics-chart,
                           medication-modal, symptom-modal, sign-in-view,
                           share-view (owner), guest-view (public read-only),
                           ui/ primitives
+mcp/                    standalone TypeScript MCP server (stdio) over the HTTP API
+mcp/src/apps/chart/     MCP Apps interactive chart view (bundled into dist/ui)
 scripts/preview.sh      starts uvicorn (8000) + vite (5173 by default) locally
 scripts/migrate_database.py  copies every table between two databases (Neon -> Aiven)
 ```
@@ -95,6 +97,11 @@ network-heavy steps to CI.
   the app then issues its own HS256 JWT. Protected routes use
   `Depends(get_current_user)`. Frontend stores the token and sends
   `Authorization: Bearer …`. Never move verification to the client.
+- **API tokens** (`cut_…`, created on `/tokens`) are the second bearer type and
+  are what the MCP server uses. Only a SHA-256 hash is stored; the plaintext is
+  returned once by `POST /api/tokens`. `get_current_user` resolves them, so they
+  carry the same rights as the owner's JWT; expiry and revocation are checked on
+  every request.
 - **Frontend routing** uses TanStack Router file-based routing. Add page routes
   under `frontend/src/routes/`; the auth gate lives in `__root.tsx`. Keep router
   construction in `frontend/src/router.tsx` and avoid manual History API use.
@@ -190,9 +197,12 @@ Public: `GET /health`, `GET /api/auth/config`, `POST /api/auth/google`,
 `POST /api/shares/redeem`.
 JWT: `GET /api/auth/me`; `GET /api/profile/providers`,
 `PUT /api/profile/providers/{provider}`, `DELETE /api/profile/providers/{provider}`,
-`PUT /api/profile/providers/order`; `POST /api/exams/upload` (multipart `file` + optional
+`PUT /api/profile/providers/order`; `GET|POST /api/tokens`, `DELETE /api/tokens/{id}`
+(personal API tokens; the token itself is returned only on creation); `POST /api/exams/upload` (multipart `file` + optional
 `title`, ≤ 25 MB); `GET /api/exams`; `PATCH /api/exams/{id}` (rename / change date);
-`GET /api/exams/{id}/pdf` (streams the stored PDF); `GET /api/exams/search?q=`;
+`GET /api/exams/{id}/pdf` (streams the stored PDF);
+`GET /api/exams/{id}/markdown` (parsed text; 410 when it is no longer stored);
+`GET /api/exams/search?q=`;
 `POST|GET /api/medications` (JSON: `medication_name` + `uses[]` with dosage,
 frequency and dates), `PATCH|DELETE /api/medications/uses/{id}`;
 `POST /api/symptoms` (JSON: `title` + `dates[]` occurrences),
@@ -219,8 +229,9 @@ reuses. Identical selections are one group; changing the selection makes a new o
 
 Before calling work done:
 
-1. `cd backend && .venv/bin/python -c "import main, parser, auth, database, models; from sqlmodel import SQLModel; print(sorted(SQLModel.metadata.tables))"` — must list `exam, exambiomarker, medication, medicationuse, shareexam, sharegrant, sharegrouptitle, sharemedication, sharesymptom, symptom, symptomoccurrence, user, userprovidercredential`.
+1. `cd backend && .venv/bin/python -c "import main, parser, auth, database, models; from sqlmodel import SQLModel; print(sorted(SQLModel.metadata.tables))"` — must list `apitoken, exam, exambiomarker, examprocessingjob, medication, medicationuse, shareexam, sharegrant, sharegrouptitle, sharemedication, sharesymptom, symptom, symptomoccurrence, user, userprovidercredential`.
 2. `npm --prefix frontend run typecheck` (and `build` when touching UI).
+   `npm --prefix mcp run typecheck` and `build` when touching `mcp/`.
 3. Smoke the changed endpoints against a running backend. Use a throwaway DB
    (e.g. `DATABASE_URL=sqlite:////tmp/smoke.db`) so you never pollute `backend/health.db`.
    Unauthenticated protected routes must still return 401.

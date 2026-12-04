@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CheckUpTrack · Biomarker chart</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --brand: #7c3aed;
+        --surface: var(--color-background-primary, #ffffff);
+        --surface-muted: var(--color-background-secondary, #f9fafb);
+        --text: var(--color-text-primary, #111827);
+        --text-muted: var(--color-text-secondary, #6b7280);
+        --border: var(--color-border-primary, #e5e7eb);
+      }
+      body {
+        margin: 0;
+        background: var(--surface);
+        color: var(--text);
+        font-family: var(
+          --font-sans,
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif
+        );
+      }
+      .wrap {
+        padding: 14px 16px 18px;
+      }
+      .head {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+      }
+      h1 {
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        margin: 0;
+      }
+      .sub {
+        margin: 2px 0 0;
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+      .controls {
+        margin-left: auto;
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      button {
+        font: inherit;
+        font-size: 12px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--surface-muted);
+        color: inherit;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--brand);
+      }
+      button[aria-pressed="true"] {
+        background: var(--brand);
+        border-color: transparent;
+        color: #fff;
+      }
+      button:focus-visible {
+        outline: 2px solid var(--brand);
+        outline-offset: 2px;
+      }
+      .chart {
+        position: relative;
+      }
+      .chart svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .tooltip {
+        position: absolute;
+        z-index: 5;
+        pointer-events: none;
+        max-width: 240px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        background: #111827;
+        color: #f9fafb;
+        font-size: 11px;
+        line-height: 1.45;
+        box-shadow: 0 10px 24px rgb(0 0 0 / 0.24);
+      }
+      .tooltip b {
+        font-size: 12px;
+      }
+      .tooltip .abnormal {
+        color: #fda4af;
+        font-weight: 600;
+      }
+      .tooltip .muted {
+        color: #9ca3af;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+        margin-top: 6px;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 0;
+        background: transparent;
+        padding: 2px 2px;
+        font-size: 12px;
+      }
+
+      /* Legend chips use opacity, not the accent fill the range buttons use. */
+      .chip[aria-pressed="true"] {
+        background: transparent;
+        color: inherit;
+      }
+      .chip[aria-pressed="false"] {
+        opacity: 0.4;
+        text-decoration: line-through;
+      }
+      .dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        display: inline-block;
+      }
+      .stats {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 22px;
+        margin-top: 12px;
+        padding-top: 10px;
+        border-top: 1px solid var(--border);
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+      .stat b {
+        display: block;
+        font-size: 13px;
+        color: var(--text);
+        font-weight: 600;
+      }
+      .message {
+        margin: 0;
+        padding: 28px 6px;
+        font-size: 13px;
+        color: var(--text-muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="head">
+        <div>
+          <h1 id="title">Biomarker trend</h1>
+          <p class="sub" id="subtitle">Loading…</p>
+        </div>
+        <div class="controls">
+          <button type="button" data-range="1y" aria-pressed="false">1y</button>
+          <button type="button" data-range="3y" aria-pressed="false">3y</button>
+          <button type="button" data-range="all" aria-pressed="true">All</button>
+          <button type="button" data-marker="abnormal" aria-pressed="false">Out of range only</button>
+        </div>
+      </div>
+      <div class="chart" id="chart">
+        <div id="plot"><p class="message">Waiting for data…</p></div>
+        <div class="tooltip" id="tooltip" hidden></div>
+      </div>
+      <div class="legend" id="legend"></div>
+      <div class="stats" id="stats"></div>
+    </div>
+    <!--APP_SCRIPT-->
+  </body>
+</html>

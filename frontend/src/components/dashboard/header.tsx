@@ -11,6 +11,7 @@ const MENU_LINKS = [
   { label: "Symptoms", to: "/symptoms" },
   { label: "Share data", to: "/share" },
   { label: "API keys", to: "/profile" },
+  { label: "API tokens", to: "/tokens" },
 ] as const;
 
 export function DashboardHeader({
@@ -91,7 +92,7 @@ export function DashboardHeader({
                 "absolute right-0 top-0 z-40 overflow-hidden",
                 "transition-[width,height,border-radius,background-color,box-shadow] duration-300 ease-in-out motion-reduce:transition-none",
                 open
-                  ? "h-[17rem] w-64 rounded-2xl bg-white shadow-untitled-lg ring-1 ring-gray-900/5 dark:bg-gray-900 dark:shadow-none dark:ring-white/10"
+                  ? "h-[19rem] w-64 rounded-2xl bg-white shadow-untitled-lg ring-1 ring-gray-900/5 dark:bg-gray-900 dark:shadow-none dark:ring-white/10"
                   : "h-9 w-9 rounded-[1.125rem] bg-brand-100 shadow-none dark:bg-brand-500/20",
               ].join(" ")}
             >

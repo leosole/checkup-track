@@ -4,6 +4,8 @@
  */
 
 import type {
+  ApiToken,
+  ApiTokenCreated,
   AuthResponse,
   CalendarData,
   Exam,
@@ -146,6 +148,24 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ providers }),
     });
+  },
+
+  listApiTokens(): Promise<ApiToken[]> {
+    return request("/api/tokens");
+  },
+
+  createApiToken(
+    name: string,
+    expires_in_days: number | null,
+  ): Promise<ApiTokenCreated> {
+    return request("/api/tokens", {
+      method: "POST",
+      body: JSON.stringify({ name, expires_in_days }),
+    });
+  },
+
+  revokeApiToken(id: number): Promise<void> {
+    return request(`/api/tokens/${id}`, { method: "DELETE" });
   },
 
   listExams(): Promise<Exam[]> {

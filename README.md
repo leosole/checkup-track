@@ -65,6 +65,8 @@ Selections are shared as single-use, expiring codes; previously shared groups ar
 backend/    FastAPI + SQLModel + SQLite — decoupled, API-first JSON REST API
             (stateless JWT auth; usable by web and future Android clients)
 frontend/   React + TypeScript + Vite + Tailwind CSS, Untitled UI aesthetics
+mcp/        Node.js MCP server (stdio) that reads the API for an LLM client,
+            with a bundled MCP Apps chart view — see mcp/README.md
 ```
 
 ## Backend (FastAPI)
@@ -204,6 +206,23 @@ before any request reaches the backend. GitHub Actions secrets are only
 available to CI workflows; add runtime values in the Render service's
 Environment settings (or provide them when syncing the Blueprint).
 
+## MCP server (LLM access)
+
+`mcp/` is a local [MCP](https://modelcontextprotocol.io) server that gives an LLM
+client (Claude Desktop, Claude Code, Cursor, …) read-only access to the same API
+with a personal API token: exams, biomarkers, medications, symptoms, the parsed
+Markdown, PDF downloads and rendered trend charts.
+
+```bash
+npm --prefix mcp install
+npm --prefix mcp run build     # also bundles the MCP Apps chart view
+```
+
+Create a token under **profile menu → API tokens** (with an optional expiry, and
+revocable at any time), then set it as `CHECKUPTRACK_TOKEN` in the MCP client's
+configuration. No tool can upload, edit, delete or share. Client configuration,
+environment variables and the full tool list are in [`mcp/README.md`](mcp/README.md).
+
 ## Frontend (React + Vite)
 
 ```bash
@@ -225,10 +244,12 @@ All frontend files use lowercase-with-hyphens naming (`app.tsx`,
 | GET | `/api/auth/config` | – |
 | POST | `/api/auth/google` | – (Google ID token → local JWT) |
 | POST | `/api/auth/test` | Public synthetic account, only when enabled |
-| GET | `/api/auth/me` | JWT |
+| GET | `/api/auth/me` | JWT or API token |
 | GET | `/api/profile/providers` | JWT |
 | PUT/DELETE | `/api/profile/providers/{provider}` | JWT |
 | PUT | `/api/profile/providers/order` | JWT |
+| GET/POST | `/api/tokens` (create returns the only copy of the token) | JWT |
+| DELETE | `/api/tokens/{id}` (revoke) | JWT |
 | POST | `/api/exams/upload` (multipart `file`, optional `title`) | JWT |
 | GET | `/api/exams` | JWT |
 | PATCH | `/api/exams/{id}` (rename) | JWT |

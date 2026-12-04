@@ -26,6 +26,26 @@ class UserProviderCredential(SQLModel, table=True):
     order_index: int = Field(default=0)
 
 
+class ApiToken(SQLModel, table=True):
+    """A personal API token for programmatic access (the MCP server).
+
+    Only a hash of the token is stored, so the plaintext exists just once — in
+    the creation response. ``prefix`` keeps the first few characters for the
+    owner to recognise the token later. ``expires_at is None`` means the token
+    never expires; ``revoked_at`` ends it early.
+    """
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: str = Field(foreign_key="user.id", index=True)
+    name: str
+    token_hash: str = Field(index=True, unique=True)
+    prefix: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    expires_at: Optional[datetime] = None
+    last_used_at: Optional[datetime] = None
+    revoked_at: Optional[datetime] = None
+
+
 class Exam(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: str = Field(foreign_key="user.id", index=True)
@@ -229,6 +249,38 @@ class ProviderCredentialStatus(BaseModel):
     provider: LLMProvider
     configured: bool
     order: int
+
+
+class ApiTokenCreate(BaseModel):
+    """Create a personal token; ``expires_in_days=None`` never expires."""
+
+    name: str = PydanticField(min_length=1, max_length=100)
+    expires_in_days: Optional[int] = PydanticField(default=90, ge=1, le=3650)
+
+    @field_validator("name")
+    @classmethod
+    def name_must_not_be_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Token name must not be blank.")
+        return value
+
+
+class ApiTokenStatus(BaseModel):
+    id: int
+    name: str
+    prefix: str
+    created_at: datetime
+    expires_at: Optional[datetime] = None
+    last_used_at: Optional[datetime] = None
+    revoked_at: Optional[datetime] = None
+    status: Literal["active", "expired", "revoked"]
+
+
+class ApiTokenCreated(ApiTokenStatus):
+    """Creation response: the only time the token itself is returned."""
+
+    token: str
 
 
 class AuthResponse(BaseModel):

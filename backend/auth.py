@@ -1,11 +1,13 @@
 """Google ID-token verification, local JWT issuing, and the API guard.
 
-All protected routes depend on ``get_current_user``, which validates the
-``Authorization: Bearer <TOKEN>`` header with a locally signed, stateless
-JWT. This keeps the API fully compatible with both the web frontend and
-future Android/mobile clients.
+All protected routes depend on ``get_current_user``, which accepts either a
+locally signed, stateless JWT (the web app's session) or a personal API token
+(the MCP server's ``cut_…`` credential) in the ``Authorization: Bearer``
+header. This keeps the API compatible with the web frontend, the MCP server
+and future Android/mobile clients.
 """
 
+import hashlib
 import logging
 import os
 import secrets
@@ -17,10 +19,10 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token as google_id_token
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from database import BASE_DIR, get_session
-from models import ShareGrant, User
+from models import ApiToken, ShareGrant, User
 from test_user import (
     TEST_TOKEN_SCOPE,
     TEST_USER_ID,
@@ -34,6 +36,8 @@ ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_DAYS = 7
 GUEST_TOKEN_SCOPE = "guest"
 JWT_SECRET_FILE = BASE_DIR / ".jwt_secret"
+API_TOKEN_PREFIX = "cut_"
+API_TOKEN_PREFIX_LENGTH = 12
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -115,6 +119,55 @@ def create_access_token(user_id: str) -> str:
     return jwt.encode(payload, _jwt_secret(), algorithm=ALGORITHM)
 
 
+def generate_api_token() -> str:
+    """A fresh personal API token; only its hash is stored."""
+    return API_TOKEN_PREFIX + secrets.token_urlsafe(32)
+
+
+def api_token_prefix(token: str) -> str:
+    """The leading characters shown later so the owner can tell tokens apart."""
+    return token[:API_TOKEN_PREFIX_LENGTH]
+
+
+def hash_api_token(token: str) -> str:
+    return hashlib.sha256(token.strip().encode("utf-8")).hexdigest()
+
+
+def _user_for_api_token(session: Session, token: str) -> User:
+    """Resolve a personal API token to its owner, or raise 401."""
+    unauthorized_headers = {"WWW-Authenticate": "Bearer"}
+
+    def deny(detail: str) -> HTTPException:
+        return HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=detail,
+            headers=unauthorized_headers,
+        )
+
+    row = session.exec(
+        select(ApiToken).where(ApiToken.token_hash == hash_api_token(token))
+    ).first()
+    if row is None:
+        raise deny("Invalid API token.")
+    if row.revoked_at is not None:
+        raise deny("This API token was revoked. Create a new one in the app.")
+    now = datetime.now(timezone.utc)
+    if row.expires_at is not None and as_utc(row.expires_at) <= now:
+        raise deny("This API token has expired. Create a new one in the app.")
+    user = session.get(User, row.user_id)
+    if user is None:
+        raise deny("The account for this API token no longer exists.")
+    # Record use at most once a minute, so a page of calls is one small write.
+    if (
+        row.last_used_at is None
+        or (now - as_utc(row.last_used_at)).total_seconds() >= 60
+    ):
+        row.last_used_at = now
+        session.add(row)
+        session.commit()
+    return user
+
+
 def as_utc(value: datetime) -> datetime:
     """Treat naive timestamps (SQLite) as UTC so comparisons never mix zones."""
     if value.tzinfo is None:
@@ -163,6 +216,8 @@ def get_current_user(
             detail="Not authenticated. Provide an Authorization: Bearer <TOKEN> header.",
             headers=unauthorized_headers,
         )
+    if credentials.credentials.startswith(API_TOKEN_PREFIX):
+        return _user_for_api_token(session, credentials.credentials)
     try:
         payload = jwt.decode(
             credentials.credentials,
