@@ -10,6 +10,7 @@ import { ExamCard } from "../../../src/components/exam-card";
 import { Logo } from "../../../src/components/logo";
 import { ItemDetailModal, type DetailItem } from "../../../src/components/item-detail-modal";
 import { MedicationModal } from "../../../src/components/medication-modal";
+import { QuickActions } from "../../../src/components/quick-actions";
 import { StatCard } from "../../../src/components/stat-card";
 import { SymptomModal } from "../../../src/components/symptom-modal";
 import { UploadExamModal } from "../../../src/components/upload-exam-modal";
@@ -174,238 +175,236 @@ export default function DashboardScreen() {
   }
 
   return (
-    <Screen refreshing={data.loading} onRefresh={() => void data.refresh()}>
-      <ScreenHeader
-        title={`Hello, ${user?.name.split(" ")[0] ?? "there"}`}
-        subtitle="Your health at a glance"
-        right={<Logo size={36} />}
-      />
+    <View style={styles.root}>
+      <Screen
+        refreshing={data.loading}
+        onRefresh={() => void data.refresh()}
+        footer_space={96}
+      >
+        <ScreenHeader
+          title={`Hello, ${user?.name.split(" ")[0] ?? "there"}`}
+          subtitle="Your health at a glance"
+          right={
+            <View style={styles.header_right}>
+              <Button
+                label="Share"
+                size="sm"
+                variant="secondary"
+                onPress={() => router.push("/share")}
+              />
+              <Logo size={36} />
+            </View>
+          }
+        />
 
-      <View style={styles.actions}>
-        <Button
-          label="Upload exam"
-          disabled={!can_create}
-          onPress={() => set_upload_open(true)}
-        />
-        <Button
-          label="Add medication"
-          variant="secondary"
-          disabled={!can_create}
-          onPress={() => {
-            set_editing_med(null);
-            set_med_open(true);
-          }}
-        />
-        <Button
-          label="Log symptom"
-          variant="secondary"
-          disabled={!can_create}
-          onPress={() => {
-            set_editing_symptom(null);
-            set_symptom_open(true);
-          }}
-        />
-        <Button
-          label="Share data"
-          variant="secondary"
-          onPress={() => router.push("/share")}
-        />
-      </View>
+        {data.load_error ? <Text style={styles.error}>{data.load_error}</Text> : null}
+        {error ? <Text style={styles.error}>{error}</Text> : null}
 
-      {data.load_error ? <Text style={styles.error}>{data.load_error}</Text> : null}
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+        <View style={styles.stats}>
+          <StatCard
+            label="Exams on file"
+            value={data.exams.length}
+            hint="Uploaded records"
+            tone="brand"
+          />
+          <StatCard
+            label="Biomarkers tracked"
+            value={data.exams.reduce(
+              (sum, exam) => sum + exam.biomarkers.length,
+              0,
+            )}
+            hint="Across all panels"
+          />
+          <StatCard
+            label="Out-of-range results"
+            value={abnormal_count}
+            hint="Flagged for review"
+            tone={abnormal_count > 0 ? "danger" : "success"}
+          />
+          <StatCard
+            label="Active medications"
+            value={active_meds}
+            hint={`${data.medications.length} use${
+              data.medications.length === 1 ? "" : "s"
+            } on file`}
+          />
+        </View>
 
-      <View style={styles.stats}>
-        <StatCard
-          label="Exams on file"
-          value={data.exams.length}
-          hint="Uploaded records"
-          tone="brand"
+        <CalendarGrid data={data.calendar} onSelect={select_calendar_item} />
+
+        <AnalyticsChart
+          exams={data.exams}
+          exams_loading={data.loading}
+          selected={data.plot_markers}
+          on_toggle_spec={data.toggle_marker}
         />
-        <StatCard
-          label="Biomarkers tracked"
-          value={data.exams.reduce(
-            (sum, exam) => sum + exam.biomarkers.length,
-            0,
+
+        <View style={styles.section}>
+          <SectionHeader
+            title="Recent exams"
+            subtitle="Tap a marker to add it to the trend plot."
+            right={
+              <Button
+                label="View all"
+                size="sm"
+                variant="secondary"
+                onPress={() => router.push("/exams")}
+              />
+            }
+          />
+          {data.exams.length === 0 ? (
+            <EmptyState
+              title="No exams yet"
+              hint="Upload your first lab-report PDF and it will be parsed into structured biomarkers automatically."
+            />
+          ) : (
+            data.exams.slice(0, 5).map((exam) => (
+              <ExamCard
+                key={exam.id}
+                exam={exam}
+                plot_markers={data.plot_markers}
+                can_delete={Boolean(user?.capabilities.delete_records)}
+                can_retry={Boolean(user?.capabilities.retry_extraction)}
+                retrying={retrying === exam.id}
+                on_toggle_marker={data.toggle_marker}
+                on_open={() => router.push(`/exam/${exam.id}`)}
+                on_open_pdf={() => open_pdf(exam)}
+                on_delete={() => delete_exam(exam)}
+                on_retry={() => void retry_exam(exam.id)}
+              />
+            ))
           )}
-          hint="Across all panels"
-        />
-        <StatCard
-          label="Out-of-range results"
-          value={abnormal_count}
-          hint="Flagged for review"
-          tone={abnormal_count > 0 ? "danger" : "success"}
-        />
-        <StatCard
-          label="Active medications"
-          value={active_meds}
-          hint={`${data.medications.length} use${
-            data.medications.length === 1 ? "" : "s"
-          } on file`}
-        />
-      </View>
+        </View>
 
-      <CalendarGrid data={data.calendar} onSelect={select_calendar_item} />
-
-      <AnalyticsChart
-        exams={data.exams}
-        exams_loading={data.loading}
-        selected={data.plot_markers}
-        on_toggle_spec={data.toggle_marker}
-      />
-
-      <View style={styles.section}>
-        <SectionHeader
-          title="Recent exams"
-          subtitle="Tap a marker to add it to the trend plot."
-          right={
-            <Button
-              label="View all"
-              size="sm"
-              variant="secondary"
-              onPress={() => router.push("/exams")}
-            />
-          }
-        />
-        {data.exams.length === 0 ? (
-          <EmptyState
-            title="No exams yet"
-            hint="Upload your first lab-report PDF and it will be parsed into structured biomarkers automatically."
+        <View style={styles.section}>
+          <SectionHeader
+            title="Medications"
+            subtitle={`${active_meds} active`}
+            right={
+              <Button
+                label="View all"
+                size="sm"
+                variant="secondary"
+                onPress={() => router.push("/medications")}
+              />
+            }
           />
-        ) : (
-          data.exams.slice(0, 5).map((exam) => (
-            <ExamCard
-              key={exam.id}
-              exam={exam}
-              plot_markers={data.plot_markers}
-              can_delete={Boolean(user?.capabilities.delete_records)}
-              can_retry={Boolean(user?.capabilities.retry_extraction)}
-              retrying={retrying === exam.id}
-              on_toggle_marker={data.toggle_marker}
-              on_open={() => router.push(`/exam/${exam.id}`)}
-              on_open_pdf={() => open_pdf(exam)}
-              on_delete={() => delete_exam(exam)}
-              on_retry={() => void retry_exam(exam.id)}
+          {data.medications.filter(isOngoing).length === 0 ? (
+            <EmptyState
+              title="No active medications"
+              hint="Add a medication to see it in the calendar."
             />
-          ))
-        )}
-      </View>
+          ) : (
+            <Card style={styles.listCard}>
+              {data.medications
+                .filter(isOngoing)
+                .slice(0, 4)
+                .map((medication) => (
+                  <View key={medication.id} style={styles.listRow}>
+                    <View style={styles.listText}>
+                      <Text style={styles.listTitle}>{medication.name}</Text>
+                      <Text style={styles.listMeta}>
+                        {medication.dosage} · {medication.frequency_per_day}x/day ·{" "}
+                        {formatDate(medication.start_date)} — ongoing
+                      </Text>
+                    </View>
+                    <Badge label="Active" tone="success" />
+                  </View>
+                ))}
+            </Card>
+          )}
+        </View>
 
-      <View style={styles.section}>
-        <SectionHeader
-          title="Medications"
-          subtitle={`${active_meds} active`}
-          right={
-            <Button
-              label="View all"
-              size="sm"
-              variant="secondary"
-              onPress={() => router.push("/medications")}
-            />
-          }
-        />
-        {data.medications.filter(isOngoing).length === 0 ? (
-          <EmptyState
-            title="No active medications"
-            hint="Add a medication to see it in the calendar."
+        <View style={styles.section}>
+          <SectionHeader
+            title="Symptoms"
+            subtitle={`${data.calendar.symptoms.length} occurrence${
+              data.calendar.symptoms.length === 1 ? "" : "s"
+            }`}
+            right={
+              <Button
+                label="View all"
+                size="sm"
+                variant="secondary"
+                onPress={() => router.push("/symptoms")}
+              />
+            }
           />
-        ) : (
-          <Card style={styles.listCard}>
-            {data.medications
-              .filter(isOngoing)
-              .slice(0, 4)
-              .map((medication) => (
-                <View key={medication.id} style={styles.listRow}>
+          {recent_symptoms.length === 0 ? (
+            <EmptyState
+              title="No symptoms logged"
+              hint="Log a symptom to see it in the calendar."
+            />
+          ) : (
+            <Card style={styles.listCard}>
+              {recent_symptoms.map((symptom) => (
+                <View key={symptom.id} style={styles.listRow}>
                   <View style={styles.listText}>
-                    <Text style={styles.listTitle}>{medication.name}</Text>
+                    <Text style={styles.listTitle}>{symptom.title}</Text>
                     <Text style={styles.listMeta}>
-                      {medication.dosage} · {medication.frequency_per_day}x/day ·{" "}
-                      {formatDate(medication.start_date)} — ongoing
+                      {formatDate(symptom.start_date)}
+                      {symptom.end_date ? ` — ${formatDate(symptom.end_date)}` : " — ongoing"}
                     </Text>
                   </View>
-                  <Badge label="Active" tone="success" />
+                  {isOngoing(symptom) && <Badge label="Ongoing" tone="warning" />}
                 </View>
               ))}
-          </Card>
-        )}
-      </View>
+            </Card>
+          )}
+        </View>
 
-      <View style={styles.section}>
-        <SectionHeader
-          title="Symptoms"
-          subtitle={`${data.calendar.symptoms.length} occurrence${
-            data.calendar.symptoms.length === 1 ? "" : "s"
-          }`}
-          right={
-            <Button
-              label="View all"
-              size="sm"
-              variant="secondary"
-              onPress={() => router.push("/symptoms")}
-            />
-          }
+        <UploadExamModal
+          visible={upload_open}
+          onClose={() => set_upload_open(false)}
+          onUploaded={() => void data.refresh()}
         />
-        {recent_symptoms.length === 0 ? (
-          <EmptyState
-            title="No symptoms logged"
-            hint="Log a symptom to see it in the calendar."
-          />
-        ) : (
-          <Card style={styles.listCard}>
-            {recent_symptoms.map((symptom) => (
-              <View key={symptom.id} style={styles.listRow}>
-                <View style={styles.listText}>
-                  <Text style={styles.listTitle}>{symptom.title}</Text>
-                  <Text style={styles.listMeta}>
-                    {formatDate(symptom.start_date)}
-                    {symptom.end_date ? ` — ${formatDate(symptom.end_date)}` : " — ongoing"}
-                  </Text>
-                </View>
-                {isOngoing(symptom) && <Badge label="Ongoing" tone="warning" />}
-              </View>
-            ))}
-          </Card>
-        )}
-      </View>
-
-      <UploadExamModal
-        visible={upload_open}
-        onClose={() => set_upload_open(false)}
-        onUploaded={() => void data.refresh()}
-      />
-      <MedicationModal
-        visible={med_open}
-        use={editing_med}
-        names={medicationNames(data.medications)}
-        onClose={() => {
-          set_med_open(false);
+        <MedicationModal
+          visible={med_open}
+          use={editing_med}
+          names={medicationNames(data.medications)}
+          onClose={() => {
+            set_med_open(false);
+            set_editing_med(null);
+          }}
+          onSaved={() => data.refresh()}
+        />
+        <SymptomModal
+          visible={symptom_open}
+          occurrence={editing_symptom}
+          titles={symptomTitles(data.calendar.symptoms)}
+          onClose={() => {
+            set_symptom_open(false);
+            set_editing_symptom(null);
+          }}
+          onSaved={() => data.refresh()}
+        />
+        <ItemDetailModal
+          item={detail}
+          can_delete={Boolean(user?.capabilities.delete_records)}
+          onClose={() => set_detail(null)}
+          onEdit={edit_detail}
+          onDelete={delete_detail}
+        />
+      </Screen>
+      <QuickActions
+        can_create={can_create}
+        on_upload_exam={() => set_upload_open(true)}
+        on_add_medication={() => {
           set_editing_med(null);
+          set_med_open(true);
         }}
-        onSaved={() => data.refresh()}
-      />
-      <SymptomModal
-        visible={symptom_open}
-        occurrence={editing_symptom}
-        titles={symptomTitles(data.calendar.symptoms)}
-        onClose={() => {
-          set_symptom_open(false);
+        on_log_symptom={() => {
           set_editing_symptom(null);
+          set_symptom_open(true);
         }}
-        onSaved={() => data.refresh()}
       />
-      <ItemDetailModal
-        item={detail}
-        can_delete={Boolean(user?.capabilities.delete_records)}
-        onClose={() => set_detail(null)}
-        onEdit={edit_detail}
-        onDelete={delete_detail}
-      />
-    </Screen>
+    </View>
   );
 }
 
 const make_styles = (colors: Palette) => StyleSheet.create({
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  root: { flex: 1 },
+  header_right: { flexDirection: "row", alignItems: "center", gap: 8 },
   stats: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   error: {
     fontSize: 13,

@@ -36,8 +36,9 @@ the prompt, so the script also works non-interactively.
 ## Register by hand
 
 ```bash
-npm --prefix mcp install
-npm --prefix mcp run build     # also bundles the chart view into dist/ui/chart.html
+# from the repo root (pnpm workspace)
+pnpm install
+pnpm build:mcp                 # also bundles the chart view into dist/ui/chart.html
 ```
 
 Claude Desktop (`claude_desktop_config.json`):
@@ -125,8 +126,8 @@ network domains — and other clients simply show the PNG.
 ## Development
 
 ```bash
-npm --prefix mcp run typecheck
-npm --prefix mcp run build
+pnpm typecheck:mcp
+pnpm build:mcp
 
 # Inspect the interactive view without an MCP host: serve the mock host, which
 # iframes the built chart and answers the MCP Apps handshake with sample data.

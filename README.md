@@ -215,9 +215,9 @@ Markdown, PDF downloads and rendered trend charts.
 
 ```bash
 bash scripts/install-mcp.sh    # builds it, registers it with your MCP clients, checks the token
-# or by hand:
-npm --prefix mcp install
-npm --prefix mcp run build     # also bundles the MCP Apps chart view
+# or by hand (pnpm workspace; install once at the repo root):
+pnpm install
+pnpm build:mcp                 # also bundles the MCP Apps chart view
 ```
 
 Create a token under **profile menu → API tokens** (with an optional expiry, and
@@ -228,11 +228,10 @@ environment variables and the full tool list are in [`mcp/README.md`](mcp/README
 ## Frontend (React + Vite)
 
 ```bash
-cd frontend
-npm install
-npm run dev        # http://localhost:5173, proxies /api → :8000
-npm run typecheck  # tsc --noEmit
-npm run build      # vite build → dist/
+pnpm install        # once, at the repo root; installs every workspace package
+pnpm dev:frontend   # http://localhost:5173, proxies /api → :8000
+pnpm typecheck:frontend  # tsc --noEmit
+pnpm build:frontend      # vite build → frontend/dist
 ```
 
 All frontend files use lowercase-with-hyphens naming (`app.tsx`,

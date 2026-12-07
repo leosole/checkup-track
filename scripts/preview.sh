@@ -56,5 +56,5 @@ if [ "$ready" != "1" ]; then
 fi
 
 echo "==> Starting frontend on :$FRONTEND_PORT"
-cd "$ROOT/frontend"
-npm run dev -- --host 0.0.0.0 --port "$FRONTEND_PORT"
+cd "$ROOT"
+pnpm --filter health-dashboard-frontend dev -- --host 0.0.0.0 --port "$FRONTEND_PORT"

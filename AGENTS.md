@@ -59,17 +59,22 @@ cd backend && .venv/bin/python -m uvicorn main:app --reload --host 0.0.0.0 --por
 # Or start the backend and frontend together:
 sh scripts/preview.sh
 
-# frontend
-npm --prefix frontend install
-npm --prefix frontend run dev        # 5173, proxies /api + /health -> 8000
-npm --prefix frontend run typecheck  # tsc --noEmit
-npm --prefix frontend run build      # vite build -> frontend/dist
+# frontend (pnpm workspace; run install once at the repo root)
+pnpm install                        # installs every workspace package
+pnpm dev:frontend                   # 5173, proxies /api + /health -> 8000
+pnpm typecheck:frontend             # tsc --noEmit
+pnpm build:frontend                 # vite build -> frontend/dist
+
+# other workspace packages
+pnpm dev:mobile                     # Expo dev server
+pnpm typecheck                      # typecheck all packages
 ```
 
-CI (`.github/workflows/ci.yml`) runs exactly: `npm ci && npm run typecheck &&
-npm run build` in `frontend/`, and `pip install -r requirements.txt`, focused
-`unittest` checks, and a table-schema assertion in `backend/`. Do not add slow or
-network-heavy steps to CI.
+CI (`.github/workflows/ci.yml`) runs exactly: `pnpm install --frozen-lockfile`
+plus `pnpm typecheck:frontend` / `pnpm build:frontend` (and the `mcp`
+equivalents), and `pip install -r requirements.txt`, focused `unittest` checks,
+and a table-schema assertion in `backend/`. Do not add slow or network-heavy
+steps to CI.
 
 ## Conventions that matter
 
@@ -233,8 +238,9 @@ reuses. Identical selections are one group; changing the selection makes a new o
 Before calling work done:
 
 1. `cd backend && .venv/bin/python -c "import main, parser, auth, database, models; from sqlmodel import SQLModel; print(sorted(SQLModel.metadata.tables))"` — must list `apitoken, exam, exambiomarker, examprocessingjob, medication, medicationuse, shareexam, sharegrant, sharegrouptitle, sharemedication, sharesymptom, symptom, symptomoccurrence, user, userprovidercredential`.
-2. `npm --prefix frontend run typecheck` (and `build` when touching UI).
-   `npm --prefix mcp run typecheck` and `build` when touching `mcp/`.
+2. `pnpm typecheck:frontend` (and `pnpm build:frontend` when touching UI);
+   `pnpm typecheck:mcp` and `pnpm build:mcp` when touching `mcp/`;
+   `pnpm typecheck:mobile` when touching `mobile/`.
 3. Smoke the changed endpoints against a running backend. Use a throwaway DB
    (e.g. `DATABASE_URL=sqlite:////tmp/smoke.db`) so you never pollute `backend/health.db`.
    Unauthenticated protected routes must still return 401.
