@@ -62,10 +62,10 @@ case "$TOKEN" in
   *) echo "warning: that token does not start with cut_; continuing anyway." >&2 ;;
 esac
 
-echo "Installing MCP server dependencies…"
-npm --prefix "$ROOT/mcp" install --no-fund --no-audit
+echo "Installing workspace dependencies…"
+(cd "$ROOT" && pnpm install --frozen-lockfile)
 echo "Building MCP server…"
-npm --prefix "$ROOT/mcp" run build
+(cd "$ROOT" && pnpm build:mcp)
 
 echo "Checking the token against $URL …"
 if command -v curl >/dev/null 2>&1; then

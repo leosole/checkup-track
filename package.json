@@ -2,14 +2,26 @@
   "name": "vitals-health-dashboard",
   "private": true,
   "version": "1.0.0",
-  "description": "Monorepo health dashboard: FastAPI backend + React frontend",
+  "description": "Monorepo health dashboard: FastAPI backend + React frontend + Expo mobile app + MCP server",
+  "packageManager": "pnpm@10.0.0",
   "scripts": {
-    "dev:frontend": "npm --prefix frontend run dev",
-    "build:frontend": "npm --prefix frontend run build",
-    "typecheck:frontend": "npm --prefix frontend run typecheck",
-    "dev:mcp": "npm --prefix mcp run start",
-    "build:mcp": "npm --prefix mcp run build",
-    "typecheck:mcp": "npm --prefix mcp run typecheck",
-    "dev:backend": "cd backend && .venv/bin/python -m uvicorn main:app --reload --host 0.0.0.0 --port 8000"
+    "dev:frontend": "pnpm --filter health-dashboard-frontend dev",
+    "build:frontend": "pnpm --filter health-dashboard-frontend build",
+    "typecheck:frontend": "pnpm --filter health-dashboard-frontend typecheck",
+    "dev:mobile": "pnpm --filter checkuptrack-mobile start",
+    "ios:mobile": "pnpm --filter checkuptrack-mobile ios",
+    "android:mobile": "pnpm --filter checkuptrack-mobile android",
+    "typecheck:mobile": "pnpm --filter checkuptrack-mobile typecheck",
+    "dev:mcp": "pnpm --filter checkuptrack-mcp start",
+    "build:mcp": "pnpm --filter checkuptrack-mcp build",
+    "typecheck:mcp": "pnpm --filter checkuptrack-mcp typecheck",
+    "dev:backend": "cd backend && .venv/bin/python -m uvicorn main:app --reload --host 0.0.0.0 --port 8000",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "preview": "sh scripts/preview.sh"
+  },
+  "dependencies": {
+    "@neon/config": "^1.10.1",
+    "@neon/env": "^1.6.9"
   }
 }

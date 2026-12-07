@@ -1955,6 +1955,6 @@ if os.environ.get("SERVE_STATIC", "").strip() == "1":
         logger.info("Serving the built SPA from %s", FRONTEND_DIST)
     else:
         logger.warning(
-            "SERVE_STATIC=1 but %s is missing (run `npm --prefix frontend run build`)",
+            "SERVE_STATIC=1 but %s is missing (run `pnpm build:frontend`)",
             FRONTEND_DIST,
         )

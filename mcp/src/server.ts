@@ -19,7 +19,7 @@ async function chartHtml(): Promise<string> {
     return await readFile(CHART_HTML_PATH, "utf8");
   } catch {
     throw new Error(
-      `The chart view is missing (${CHART_HTML_PATH}). Run "npm --prefix mcp run build" to bundle it.`,
+      `The chart view is missing (${CHART_HTML_PATH}). Run "pnpm build:mcp" to bundle it.`,
     );
   }
 }
