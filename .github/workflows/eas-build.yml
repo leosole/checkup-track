@@ -1,0 +1,42 @@
+name: Expo build
+
+# Builds an installable Android APK on EAS whenever the Expo app changes.
+# Requires the EXPO_TOKEN repository secret (expo.dev > Settings > Access tokens).
+on:
+  push:
+    branches: [main, mobile]
+    paths:
+      - "mobile/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/eas-build.yml"
+  workflow_dispatch:
+
+jobs:
+  android:
+    name: Typecheck & EAS build (preview APK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck:mobile
+
+      - name: Check EXPO_TOKEN
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::EXPO_TOKEN secret is not set; add an Expo access token at expo.dev > Settings > Access tokens."
+            exit 1
+          fi
+
+      - name: EAS build
+        working-directory: mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: pnpm exec eas build --platform android --profile preview --non-interactive --message "ci:${{ github.sha }}"

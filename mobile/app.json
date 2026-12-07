@@ -31,6 +31,16 @@
       "expo-secure-store",
       "expo-web-browser",
       "expo-sharing"
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "27588c87-b9a4-4850-b1ca-41080afbcdb2"
+      }
+    }
   }
 }
