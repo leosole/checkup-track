@@ -67,9 +67,9 @@ export function LoginView() {
                   Google sign-in is not configured
                 </Text>
                 <Text style={styles.noticeText}>
-                  Add EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID (or the web client ID)
-                  to mobile/.env.local, rebuild the app, and add the same client
-                  ID to GOOGLE_CLIENT_IDS on the backend.
+                  Google sign-in uses the native SDK, which needs the web client
+                  ID (EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID or the backend's
+                  GOOGLE_CLIENT_ID). Rebuild the app after changing it.
                 </Text>
               </View>
             )}
