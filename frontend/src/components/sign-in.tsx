@@ -120,7 +120,7 @@ export function SignIn() {
                 </p>
               </div>
             ) : (
-              <div ref={button_ref} className="min-h-11 overflow-clip" />
+              <div ref={button_ref} className="min-h-11 overflow-clip rounded-full w-fit" />
             )}
 
             {test_user_enabled && (
