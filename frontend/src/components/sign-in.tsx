@@ -68,7 +68,7 @@ export function SignIn() {
         size: "large",
         width: 320,
         text: "signin_with",
-        shape: "rectangular",
+        shape: "pill",
       });
       return true;
     };
@@ -120,7 +120,7 @@ export function SignIn() {
                 </p>
               </div>
             ) : (
-              <div ref={button_ref} className="min-h-[44px]" />
+              <div ref={button_ref} className="min-h-11 overflow-clip" />
             )}
 
             {test_user_enabled && (
