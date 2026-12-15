@@ -67,6 +67,7 @@ export function SignIn() {
         theme: "outline-solid",
         size: "large",
         width: 320,
+        height: 40,
         text: "signin_with",
         shape: "pill",
       });
