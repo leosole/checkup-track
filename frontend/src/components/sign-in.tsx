@@ -67,7 +67,6 @@ export function SignIn() {
         theme: "outline-solid",
         size: "large",
         width: 320,
-        height: 40,
         text: "signin_with",
         shape: "pill",
       });
@@ -121,7 +120,7 @@ export function SignIn() {
                 </p>
               </div>
             ) : (
-              <div ref={button_ref} className="min-h-11 overflow-clip rounded-full w-fit" />
+              <div ref={button_ref} className="overflow-clip rounded-full w-fit" />
             )}
 
             {test_user_enabled && (
